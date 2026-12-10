@@ -73,6 +73,8 @@ export class TtScheduler {
   private busy: Promise<void> = Promise.resolve();
   /** tt.start() has been called in this process. It is NOT idempotent (every call reconnects and reloads the tab). */
   private started = false;
+  /** Auto messages (v1.17): keeps a 'scheduled' session on until this time so a due message can go out. */
+  private holdUntil = 0;
 
   constructor(
     private readonly repo: Repo,
@@ -131,6 +133,24 @@ export class TtScheduler {
     this.timer.unref();
   }
 
+  /**
+   * Keeps a 'scheduled' session switched on until `until` (an auto message is due during an off phase), and applies it
+   * now. 'off' stays off: the admin said never. Returns false when the session cannot be woken (mode 'off').
+   */
+  async hold(until: number): Promise<boolean> {
+    if (this.config().mode === 'off') return false;
+    this.holdUntil = Math.max(this.holdUntil, until);
+    if (this.tt.isPaused()) await this.tick();
+    return true;
+  }
+
+  /** Ends a hold(); the next tick switches the session off again if its phase says so. */
+  release(): void {
+    if (!this.holdUntil) return;
+    this.holdUntil = 0;
+    void this.tick();
+  }
+
   stop(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
@@ -150,6 +170,7 @@ export class TtScheduler {
     let want: 'on' | 'off';
     if (c.mode === 'scheduled') want = this.advance(c).phase;
     else want = c.mode;
+    if (want === 'off' && c.mode === 'scheduled' && this.holdUntil > this.clock()) want = 'on';
     if (want === 'off' && !this.tt.isPaused()) {
       this.log.info('session schedule: switching the TikTok session off');
       this.started = true; // a later resume() connects by itself

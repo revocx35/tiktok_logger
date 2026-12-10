@@ -1,5 +1,22 @@
 # DEVLOG — construction notes
 
+## 2026-12-10 — v1.17.0: auto messages / streak keeper (Android 0.9.0)
+
+The owner asked for a way to keep TikTok streaks alive automatically: messages at specific times of day, or every
+selected number of seconds/minutes/hours/days.
+
+* `tt/autoMessages.ts`: jobs (conversations, texts picked at random, `times` on weekdays in an IANA zone or an
+  `interval`, random delay, *streak mode* = skip chats the owner already wrote to today), `AutoMessenger` runner in the
+  worker (5 s tick), per-conversation run log, 240 sends/hour cap across jobs, 15 s minimum interval.
+* The texts must be readable with nobody logged in, so they are sealed with a new per-tenant key file `automsg.key`
+  rather than the owner's public key — documented in ARCHITECTURE §6 as the one exception.
+* `TtScheduler.hold()/release()`: a due message wakes a *scheduled*-off session and lets it go back off; *always off*
+  is respected.
+* Web: **Streaks** page (`/auto`, flame icon in the sidebar / Profile sheet). Android 0.9.0 got the same screen.
+* Tests: +18 server (zone maths incl. DST, schema, runner: interval/times/jitter/streak skip/failures/wake/give-up/cap,
+  sealed storage, routes with auth + CSRF, scheduler hold). Web layout checked with a fixture server at 1280×820 and
+  390×844, light and dark.
+
 ## 2026-11-02 — v1.16.1: hotfix, sessions restarted every 15 s
 
 v1.16.0's scheduler called `tt.start()` on every tick for an "on" session, assuming it was idempotent. It is not: each call

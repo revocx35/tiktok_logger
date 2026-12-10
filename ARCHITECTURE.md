@@ -189,6 +189,38 @@ pattern.
   worker `PUT /internal/tt-schedule` (zod `ScheduleSchema`, strict). The current schedule rides on `AdminUser.ttSchedule`
   (from `/internal/info`). Audited as `tt_schedule_set`.
 
+### Auto messages / streak keeper (`tt/autoMessages.ts`, v1.17)
+
+The owner's scheduled messages (web: **Streaks**, `/auto`; Android 0.9.0: Profile sheet → Streaks). A job = name,
+1–50 conversations, 1–10 texts (one picked at random per send), a schedule, a time zone, a random delay and *streak
+mode* (`skipIfSentToday`: skip a conversation with a `from_me` message since local midnight).
+
+* **Schedules.** `times`: each `HH:MM` on the chosen weekdays, in the job's IANA zone (`nextTimeOccurrence` /
+  `zonedToUtc` on `Intl.DateTimeFormat`, DST-safe, no tz library). `interval`: every N seconds/minutes/hours/days
+  (15 s – 30 days), counted from save; the next base is `previous base + interval` (a long downtime does not replay
+  missed runs). Each run = `next_base_at` + uniform `0..jitterSeconds` (from `crypto.randomInt`), kept separately so
+  the delay never drifts the cadence. Editing a job restarts its schedule from now.
+* **Runner.** `AutoMessenger` in each tenant worker (`ctx.auto`, started in `index.ts` after the session schedule),
+  ticks every 5 s, passes never overlap. A due job sends through `ctx.tt.sender.sendText` (IM protocol first) to each
+  conversation with ≥`TT_REQUEST_GAP_MS` between them, records one `auto_message_runs` row per conversation
+  (`sent|skipped|failed` + a content-free detail; newest 500 kept) and plans the next run. A failed send is **not
+  retried** (a lost answer may mean TikTok has it — never send twice). "Send now" runs once without moving the schedule.
+* **When TikTok is down.** State not `ready|syncing`: if the session schedule has the session paused and its mode is
+  `scheduled`, `TtScheduler.hold(until)` keeps it on (5 min, renewed while waiting; `evaluate()` treats a hold as
+  "want on") and `release()` lets the next tick switch it off again. Mode `off` is never woken. A job waits up to
+  15 minutes (`lastStatus: waiting`), then the run counts as failed for all its conversations and the next one is planned.
+* **Abuse cap.** All enabled jobs together ≤ 240 sends/hour (`sendsPerHour`: interval → `ceil(3600/s)·chats`; times →
+  the most times inside any 60-minute window ·chats), checked on save; ≤ 25 jobs.
+* **Storage.** Migration 4: `auto_messages(id, payload_enc, chat_ids, config, enabled, next_base_at, next_run_at,
+  last_run_at, last_status, last_detail, created_at, updated_at)` + `auto_message_runs(id, job_id, at, chat_id, status,
+  detail)`. `payload_enc` (name + texts) is AES-256-GCM with AAD `ttl/v1|auto_messages|payload|<id>` under the
+  tenant's **`automsg.key`** (32 random bytes, `0600`, in `DATA_DIR`, created on first use) — *not* the owner's public
+  key, because the worker must read the texts with nobody logged in (§6). A data wipe and an account reset delete both
+  tables.
+* **API.** `GET/POST /api/auto-messages`, `PUT/DELETE /api/auto-messages/:id`, `POST /api/auto-messages/:id/run`
+  (session; writes need CSRF + Origin; rate limited). Audited as `auto_message_created/updated/deleted/sent` with counts
+  only, never text.
+
 ### Two paths: the IM protocol (normal) and the page (fallback)
 
 Once the tab is attached, `startEngine()` probes TikTok's IM protocol (`tt/im/`, protobuf on `im-api-sg.tiktok.com`,
@@ -590,6 +622,10 @@ TikTok's terms of use (an automated browser; the restriction risk is the user's 
   (deleted/edited/forwarded/view-once), album position, media sizes/dimensions, the dedupe key. Host full-disk
   encryption is recommended.
 * A lost password plus a lost recovery key means **the data is gone by design**.
+* **Exception — auto-message texts (v1.17):** sealed with the tenant's `automsg.key` file instead (the worker sends them
+  with nobody logged in). A database copy alone does not reveal them; a copy of the whole data directory (DB + key
+  file) does. Runs, schedules and the chosen conversation ids are plaintext metadata. Accepted: the owner chose to let
+  the server send for them; logged messages stay under the owner's key.
 
 ## 7. Databases
 
@@ -623,6 +659,10 @@ story_users(id TEXT PRIMARY KEY /* TikTok uid */, username_enc, name_enc, avatar
 stories(id TEXT PRIMARY KEY /* story item id */, user_id, type /* image|video */, taken_at, expires_at, media_id,
         mime_enc, likes, plays, status /* pending|downloaded|failed|too_large */, attempts, captured_at)
   INDEX (taken_at), (user_id, taken_at), (status)
+-- migration 4 (auto messages, v1.17): payload_enc is sealed with automsg.key, not the owner's key (§4, §6)
+auto_messages(id TEXT PRIMARY KEY, payload_enc, chat_ids /* JSON */, config /* JSON */, enabled, next_base_at,
+              next_run_at, last_run_at, last_status, last_detail, created_at, updated_at)
+auto_message_runs(id, job_id, at, chat_id, status /* sent|skipped|failed */, detail)  INDEX (at)
 ```
 
 Migrations are append-only (`server/src/db/db.ts`). `app_state` keys: `settings`, `onboarding_complete`,
@@ -672,6 +712,9 @@ Migrations are append-only (`server/src/db/db.ts`). `app_state` keys: `settings`
 | GET | /api/admin/overview · /api/admin/audit | ✓ admin | users, ports, admin log (gateway) |
 | POST | /api/admin/users · /api/admin/users/:id/reset · /delete | ✓ admin | create with temporary password · reset · delete |
 | PATCH | /api/admin/users/:id | ✓ admin | move to another port, disable/enable |
+| GET · POST | /api/auto-messages | ✓ | `AutoMessageList` (jobs, last 100 runs, session mode, sends/hour) · create (`AutoMessageConfig`) |
+| PUT · DELETE | /api/auto-messages/:id | ✓ | replace (schedule restarts from now) · delete with its runs |
+| POST | /api/auto-messages/:id/run | ✓ | send one round now (503 while TikTok is not connected) |
 | PUT | /api/admin/users/:id/tt-schedule | ✓ admin | TikTok session schedule: on / off / scheduled (+ randomizer) |
 | PUT/DELETE | /api/admin/ports/:port | ✓ admin | open/close an extra port, set its browser origin |
 | POST | /api/auth/claim · /api/auth/verify · /api/auth/ping · GET /api/auth/whoami | | claim a temporary password · re-check the password |
@@ -694,7 +737,7 @@ selectors as JSON, extending `server/src/tt/dom.ts` and `server/src/tt/feedAgent
 
 ## 10. Testing
 
-* `server` (vitest, 270 tests): crypto, auth flows, multi-user (claim, reset, isolation, ports, supervisor), gateway
+* `server` (vitest, 288 tests): crypto, auth flows, multi-user (claim, reset, isolation, ports, supervisor), gateway
   hardening; `tt/frames.test.ts` (protobuf walk, JSON recovery, bounds, IM URL/socket detection);
   `tt/mapper.test.ts` (TikTok answer shapes, content JSON, stickers/media, junk rejection, DOM rows, stable ids);
   `tt/ingest.test.ts` (encrypted storage with no plaintext in the file, DOM/network merge, album parts, idempotency,

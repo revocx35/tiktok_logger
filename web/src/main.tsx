@@ -9,6 +9,7 @@ import { LoginPage, RecoverPage, SetupRecoveryPage, SignupPage } from './pages/A
 import { FeedPage } from './pages/Feed';
 import { ProfilePage } from './pages/Profile';
 import { StoriesPage } from './pages/Stories';
+import { AutoMessagesPage } from './pages/AutoMessages';
 import { MainLayout } from './pages/MainLayout';
 import { ChatsPage, DeletedPage, TikTokPage, NotFoundPage, SearchPage } from './pages/Pages';
 import { SettingsPage } from './pages/Settings';
@@ -74,6 +75,7 @@ const router = createBrowserRouter([
           { path: '/', element: <ChatsPage /> },
           { path: '/feed', element: <FeedPage /> },
           { path: '/stories', element: <StoriesPage /> },
+          { path: '/auto', element: <AutoMessagesPage /> },
           { path: '/me', element: <ProfilePage me /> },
           { path: '/profile/:username', element: <ProfilePage /> },
           { path: '/chat/:chatId', element: <ChatsPage /> },

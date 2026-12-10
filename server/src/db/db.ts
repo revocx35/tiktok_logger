@@ -218,6 +218,38 @@ const MIGRATIONS: { id: number; name: string; sql: string }[] = [
       CREATE INDEX stories_status ON stories (status);
     `,
   },
+  {
+    id: 4,
+    name: 'auto_messages',
+    // Auto messages / streak keeper (tt/autoMessages.ts). The worker must read the texts with nobody logged in, so
+    // payload_enc (name + texts) is sealed with the tenant's auto-message key file (automsg.key next to the DB), not
+    // with the owner's public key. Runs keep no text, only status per conversation.
+    sql: `
+      CREATE TABLE auto_messages (
+        id TEXT PRIMARY KEY,                 -- random hex
+        payload_enc BLOB NOT NULL,           -- AES-256-GCM(automsg.key): {"name","messages"}
+        chat_ids TEXT NOT NULL,              -- JSON array of chat ids
+        config TEXT NOT NULL,                -- JSON: schedule, timeZone, jitterSeconds, skipIfSentToday
+        enabled INTEGER NOT NULL DEFAULT 1,
+        next_base_at INTEGER,                -- the scheduled time of the next run (without the random delay)
+        next_run_at INTEGER,                 -- next_base_at + random delay
+        last_run_at INTEGER,
+        last_status TEXT,
+        last_detail TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      CREATE TABLE auto_message_runs (
+        id INTEGER PRIMARY KEY,
+        job_id TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        chat_id TEXT NOT NULL,
+        status TEXT NOT NULL,                -- sent | skipped | failed
+        detail TEXT
+      );
+      CREATE INDEX auto_message_runs_at ON auto_message_runs (at);
+    `,
+  },
 ];
 
 export function openDb(file: string): DB {

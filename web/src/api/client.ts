@@ -1,5 +1,8 @@
 import type {
   AdminAuditEntry,
+  AutoMessage,
+  AutoMessageConfig,
+  AutoMessageList,
   AdminOverview,
   AdminUser,
   AppState,
@@ -156,6 +159,11 @@ export const api = {
   vncCredentials: () => request<VncCredentials>('GET', '/api/vnc/credentials'),
 
   chats: () => request<ChatSummary[]>('GET', '/api/chats'),
+  autoMessages: () => request<AutoMessageList>('GET', '/api/auto-messages'),
+  autoMessageCreate: (c: AutoMessageConfig) => request<AutoMessage>('POST', '/api/auto-messages', c),
+  autoMessageUpdate: (id: string, c: AutoMessageConfig) => request<AutoMessage>('PUT', `/api/auto-messages/${encodeURIComponent(id)}`, c),
+  autoMessageDelete: (id: string) => request<{ ok: true }>('DELETE', `/api/auto-messages/${encodeURIComponent(id)}`),
+  autoMessageRun: (id: string) => request<AutoMessage>('POST', `/api/auto-messages/${encodeURIComponent(id)}/run`),
 
   feed: () => request<{ item: FeedItem | null }>('GET', '/api/feed'),
   feedStep: (dir: 'next' | 'prev') => request<{ item: FeedItem }>('POST', '/api/feed/step', { dir }),

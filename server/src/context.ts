@@ -7,6 +7,7 @@ import { Errors } from './errors.js';
 import { DataWriter } from './crypto/keyring.js';
 import type { Repo } from './db/repo.js';
 import { TtScheduler } from './tt/schedule.js';
+import { AutoMessenger, loadAutoKey } from './tt/autoMessages.js';
 import { Throttle } from './auth/throttle.js';
 import type { EventBus } from './events.js';
 import type { Logger } from './log.js';
@@ -139,6 +140,8 @@ export class AppContext {
   tt: TtController;
   /** The admin's on/off schedule for the TikTok session. */
   readonly schedule: TtScheduler;
+  /** Auto messages / streak keeper (v1.17). */
+  readonly auto: AutoMessenger;
   /** Every registered route (filled by an onRoute hook) — used by the auth coverage test. */
   readonly routeTable: { method: string; url: string; public: boolean }[] = [];
   /** Brute-force throttle shared by every credential check. */
@@ -165,6 +168,23 @@ export class AppContext {
       },
       log,
     );
+    let autoKey: Buffer | null = null;
+    this.auto = new AutoMessenger({
+      repo,
+      log,
+      key: () => (autoKey ??= loadAutoKey(config.dataDir)),
+      tt: () => ({
+        state: this.tt.status().state,
+        paused: this.tt.isPaused(),
+        sendText: (chatId, text) => this.tt.sender.sendText(chatId, text, null),
+      }),
+      schedule: {
+        mode: () => this.schedule.config().mode,
+        hold: (until) => this.schedule.hold(until),
+        release: () => this.schedule.release(),
+      },
+      gapMs: config.ttRequestGapMs,
+    });
   }
 
   /** The encryptor for new data; null until an owner (and thus a public key) exists. */

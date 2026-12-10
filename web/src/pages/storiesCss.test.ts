@@ -19,12 +19,15 @@ import { describe, expect, it } from 'vitest';
 const SRC = fileURLToPath(new URL('../', import.meta.url));
 // Since the TikTok look (2026-10-31) also the navigation (sidebar, tab bar, More menu), the feed's action column, the
 // chat rows and the composer: classes that were renamed or added together with their rules.
-const CLASS = /^(?:(?:stories|story|page|tt-card|rail|tab|more|feed|msg|compose|chat|auth|log|profile)-[a-z-]*|wordmark|brand-logo|log-list)$/;
+const CLASS = /^(?:(?:stories|story|page|tt-card|rail|tab|more|feed|msg|compose|chat|auth|log|profile|auto)-[a-z-]*|wordmark|brand-logo|log-list)$/;
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);
-    if (statSync(full).isDirectory()) walk(full, out);
+    // api/ holds URLs, not markup (`/api/auto-messages` would look like a class).
+    if (statSync(full).isDirectory()) {
+      if (name !== 'api') walk(full, out);
+    }
     else if (/\.tsx?$/.test(name) && !name.endsWith('.test.ts') && !name.endsWith('.test.tsx')) out.push(full);
   }
   return out;

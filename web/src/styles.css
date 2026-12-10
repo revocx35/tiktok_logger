@@ -4233,3 +4233,186 @@ button.reel-action:disabled {
     border-radius: 0;
   }
 }
+
+/* ------------------------------------------------------------ auto messages / streaks (v1.17) */
+
+.auto-page .page-head p {
+  margin-top: 4px;
+}
+.auto-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 900px;
+}
+.auto-job {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.auto-job.off {
+  opacity: 0.65;
+}
+.auto-job-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.auto-job-head .switch {
+  margin: 0;
+}
+.auto-job-name {
+  font-size: 1.05em;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.auto-job p {
+  margin: 0;
+}
+.auto-job-when {
+  font-size: 0.9em;
+  color: var(--text-2);
+}
+.auto-job-when .icon {
+  vertical-align: -3px;
+  margin-right: 4px;
+}
+.auto-job-chats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.auto-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--panel-2);
+  border-radius: 999px;
+  padding: 3px 10px 3px 3px;
+  font-size: 0.85em;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.auto-job-texts {
+  overflow-wrap: anywhere;
+}
+.auto-runs {
+  max-width: 900px;
+  margin-top: 8px;
+}
+.auto-runs h2 {
+  font-size: 1.1em;
+  margin-bottom: 8px;
+}
+.auto-run-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.auto-run {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.auto-run-what {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+.auto-form textarea,
+.auto-form select,
+.auto-form input[type='number'],
+.auto-form input[type='time'] {
+  font: inherit;
+}
+.form label.radio {
+  flex-direction: row;
+  color: var(--text);
+}
+.auto-form .btn.tiny {
+  align-self: flex-start;
+}
+.auto-fieldset {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px 12px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.auto-fieldset legend {
+  padding: 0 4px;
+  font-size: 0.9em;
+  color: var(--text-2);
+}
+.auto-picker {
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.form label.auto-pick {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 2px;
+  cursor: pointer;
+  color: var(--text);
+}
+.auto-pick input {
+  width: auto;
+}
+.auto-pick span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.auto-text-row {
+  align-items: flex-start;
+}
+.auto-text-row textarea {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+}
+.auto-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.auto-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.auto-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.auto-every {
+  align-items: flex-end;
+}
+.auto-every label {
+  flex: 1 1 140px;
+  min-width: 0;
+}

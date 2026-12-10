@@ -645,3 +645,68 @@ export interface StoryPage {
   /** Cursor for the next page (a story time in ms), or null at the end. */
   nextBefore: number | null;
 }
+
+/* ------------------------------------------------------------------ Auto messages / streak keeper (v1.17) */
+
+/** Units of an interval schedule. */
+export type AutoMessageUnit = 'seconds' | 'minutes' | 'hours' | 'days';
+
+/**
+ * When an auto message goes out.
+ *  - 'times':    every selected weekday at each "HH:MM" (24 h clock) in the job's time zone.
+ *  - 'interval': every `every` `unit`s (at least 15 seconds, at most 30 days), counted from when the job is saved.
+ */
+export type AutoMessageSchedule =
+  | { kind: 'times'; times: string[]; days: number[] }
+  | { kind: 'interval'; every: number; unit: AutoMessageUnit };
+
+export interface AutoMessageConfig {
+  /** A label for the owner (1–60 characters). */
+  name: string;
+  enabled: boolean;
+  /** Conversations it sends to (1–50 chat ids from GET /api/chats). */
+  chatIds: string[];
+  /** 1–10 texts (≤1000 characters each); every send picks one at random. */
+  messages: string[];
+  schedule: AutoMessageSchedule;
+  /** IANA time zone for 'times' and for "today" (e.g. "Europe/Istanbul"; the browser's own by default). */
+  timeZone: string;
+  /** Each run is delayed by a random 0–jitterSeconds (0–3600; shorter than an interval), so it looks less robotic. */
+  jitterSeconds: number;
+  /** Streak mode: skip a conversation when the owner already sent it a message today (in timeZone). */
+  skipIfSentToday: boolean;
+}
+
+export type AutoMessageStatus = 'sent' | 'partial' | 'skipped' | 'failed' | 'waiting';
+
+export interface AutoMessage extends AutoMessageConfig {
+  id: string;
+  /** When it sends next (ms since epoch, includes the random delay); null while disabled. */
+  nextRunAt: number | null;
+  lastRunAt: number | null;
+  lastStatus: AutoMessageStatus | null;
+  /** A short, content-free explanation of the last result (e.g. "2 sent, 1 skipped (already sent today)"). */
+  lastDetail: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** One send attempt to one conversation (no message text). */
+export interface AutoMessageRun {
+  jobId: string;
+  at: number;
+  chatId: string;
+  status: 'sent' | 'skipped' | 'failed';
+  detail: string | null;
+}
+
+export interface AutoMessageList {
+  jobs: AutoMessage[];
+  /** The newest 100 attempts, newest first. */
+  runs: AutoMessageRun[];
+  /** The admin's session schedule: 'off' means auto messages cannot go out; 'scheduled' wakes the session for a send. */
+  sessionMode: TtScheduleMode;
+  /** Sends per hour all enabled jobs can make at most, and the limit (protects the TikTok account). */
+  sendsPerHour: number;
+  maxSendsPerHour: number;
+}

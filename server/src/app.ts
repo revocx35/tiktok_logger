@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { registerAdminRoutes } from './api/admin.js';
+import { registerAutoMessageRoutes } from './api/autoMessages.js';
 import { registerChatRoutes } from './api/chats.js';
 import { registerEventRoutes } from './api/events.js';
 import { registerFeedRoutes } from './api/feed.js';
@@ -47,12 +48,14 @@ export async function createApp(
   registerItemRoutes(app, ctx);
   registerSocialRoutes(app, ctx);
   registerSendRoutes(app, ctx);
+  registerAutoMessageRoutes(app, ctx);
   registerEventRoutes(app, ctx);
   registerAdminRoutes(app, ctx);
   registerVncRoutes(app, ctx);
   opts.routes?.(app, ctx);
   app.addHook('onClose', async () => {
     ctx.schedule.stop();
+    ctx.auto.stop();
     await ctx.tt.stop();
     ctx.writer()?.dispose();
     db.close();

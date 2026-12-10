@@ -31,6 +31,7 @@ and stores it encrypted on your disk. You can also send messages from the web UI
 | Shows | conversation list, chat view with search, an "Unsent" feed, one ZIP per selection of media — in a UI that looks like TikTok's own (sidebar on the web, tab bar on phones, TikTok Sans) |
 | Feed | browses TikTok's For You with a seek bar, speed and TikTok's captions; likes, reposts, follows the author, reads comment threads, likes and replies to comments, sends a video's link into a chat, saves the video |
 | Profiles | your own (videos, reposts, liked, favorites) and anyone's (videos, reposts), with follow/unfollow; every video opens in the same player |
+| Streaks | auto messages: sends one of your texts to the conversations you pick at set times of day (chosen weekdays, your time zone) or every N seconds/minutes/hours/days, with a random delay; *streak mode* only writes where you haven't yet today — the server sends them even while you're logged out |
 | Stories | logs the 24-hour stories of the accounts you follow (photo and video, encrypted, off by default) and downloads them — one story or all of them as a ZIP |
 | Users | admin + up to `MAX_USERS`, each with their own TikTok account, keys and browser; separate ports possible |
 | Logs in | on the built-in screen (noVNC), or by pasting a session from your own browser |
@@ -99,6 +100,22 @@ stats, with TikTok's own like button, the comments (read and posted) and **Send*
 of your logged chats. `↑`/`↓` or `J`/`K` move through the feed, a click on the video toggles sound. The videos are
 streamed through the server (TikTok's signed links never reach your browser) and nothing of the feed is stored on disk —
 it is browsing, not logging. If the feed cannot be read, Settings → TikTok → Diagnostics shows why.
+
+## Streaks (auto messages)
+
+**Streaks** in the sidebar (on phones: Profile → Streaks). A new job starts as the *streak keeper*: 🔥 every evening at
+20:00 with up to 15 minutes of random delay, to the conversations you tick, skipping anyone you already wrote to that
+day. You can change it to any texts (up to 10, one is picked at random each time), any times of day and weekdays, or
+an interval (every 15 seconds up to every 30 days). "Send now" sends one round immediately.
+
+* All jobs together may send at most **240 messages an hour** — very short intervals look like spam to TikTok and can
+  get the account restricted.
+* If the admin's TikTok session schedule has the session **off** at that moment, it is switched on for the message and
+  off again; with the session set to *Always off* nothing is sent. A message waits up to 15 minutes for TikTok to
+  connect, then counts as failed (Recent activity shows why).
+* The texts are stored encrypted with a key file on the server (`automsg.key`), not with your password — the server has
+  to read them while you are logged out. Anyone with the whole data folder can read your auto-message texts (not your
+  logged messages).
 
 ## Settings worth knowing
 

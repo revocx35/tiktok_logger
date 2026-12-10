@@ -1028,7 +1028,7 @@ export class Repo implements DataKeyStore {
     });
   }
 
-  /** Deletes all logged TikTok data (keeps owner, sessions, audit, settings). Returns media paths to unlink. */
+  /** Deletes all logged TikTok data and the auto messages (keeps owner, sessions, audit, settings). Returns media paths to unlink. */
   wipeLoggedData(): string[] {
     return this.transaction(() => {
       const paths = this.allMediaPaths();
@@ -1039,6 +1039,8 @@ export class Repo implements DataKeyStore {
         DELETE FROM contacts;
         DELETE FROM chats;
         DELETE FROM media;
+        DELETE FROM auto_message_runs;
+        DELETE FROM auto_messages;
       `);
       return paths;
     });

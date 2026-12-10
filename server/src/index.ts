@@ -31,6 +31,8 @@ async function main(): Promise<void> {
   if (!ctx.repo.hasOwner()) log.info('No owner yet — waiting for the account to be created or claimed.');
   // Starts TikTok unless the admin's session schedule says it is off right now, and keeps the cycle going.
   await ctx.schedule.start();
+  // Auto messages / streak keeper: checks for due jobs every few seconds (does nothing until an owner exists).
+  ctx.auto.start();
 
   let stopping = false;
   const shutdown = async (signal: string) => {

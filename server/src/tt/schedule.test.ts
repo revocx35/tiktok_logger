@@ -96,6 +96,25 @@ describe('TtScheduler', () => {
     expect(tt.calls).toEqual(['start']);
   });
 
+  it('hold() keeps a scheduled session on through an off phase (auto messages), never wakes mode off', async () => {
+    const s = make();
+    await s.set({ ...base, onMinutes: 1, offMinutes: 60 });
+    now += 2 * MIN;
+    await s.tick();
+    expect(tt.paused).toBe(true);
+    expect(await s.hold(now + 5 * MIN)).toBe(true);
+    expect(tt.paused).toBe(false);
+    now += MIN;
+    await s.tick();
+    expect(tt.paused).toBe(false); // still held
+    s.release();
+    await s.tick();
+    expect(tt.paused).toBe(true);
+    await s.set({ ...base, mode: 'off' });
+    expect(await s.hold(now + 5 * MIN)).toBe(false);
+    expect(tt.paused).toBe(true);
+  });
+
   it('always off pauses, and on resumes', async () => {
     const s = make();
     await s.set({ ...base, mode: 'off' });

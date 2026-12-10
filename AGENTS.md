@@ -22,6 +22,7 @@ Read before changing anything: [ARCHITECTURE.md](ARCHITECTURE.md) (design, secur
 | `server/src/tt/im/` | IM protocol in the tab: `wire.ts`, `proto.ts`, `engine.ts` (import, catch-up, unsend, send, profiles), `transport.ts` |
 | `server/src/tt/stories.ts`, `api/stories.ts` | Story logging (stories-bar + batch parsers, timer, media, retention) and its routes |
 | `server/src/tt/items.ts`, `api/items.ts`, `api/messageType.ts` | One TikTok post by id for the chat cards (resolved through the tab, media proxied + ranged) and the stored-type → `MessageType` / share-card mapping |
+| `server/src/tt/autoMessages.ts`, `api/autoMessages.ts`, `web/src/pages/AutoMessages.tsx` | Auto messages / streak keeper (v1.17): jobs (times of day on weekdays in a zone, or every N s/min/h/days), runner in the worker (`ctx.auto`), texts sealed with `automsg.key` |
 | `server/src/tt/schedule.ts` | Admin's per-user session schedule (on / off / scheduled + randomizer): `TtScheduler`, runs in the worker, calls `TtService.pause()/resume()` (which also stops/starts the tenant's Chromium via the manager's `POST /i/<id>/stop`) |
 | `server/src/tt/` | TikTok layer: `service.ts` (lifecycle, timers, tabs), `dom.ts` (messages page agent), `sender.ts`, `watcher.ts` (CDP capture), `frames.ts`/`mapper.ts`/`ingest.ts`, `feed.ts` (+`FeedCatalog`) / `feedAgent.ts` / `feedMedia.ts`, `download.ts`, `loginwatch.ts`, `cookies.ts` |
 | `server/src/api/` | Routes: chats, media, send, feed, items, stories, admin, settings, audit, SSE |
@@ -33,7 +34,7 @@ Read before changing anything: [ARCHITECTURE.md](ARCHITECTURE.md) (design, secur
 ## Commands
 
 ```bash
-cd server && PUPPETEER_SKIP_DOWNLOAD=true npm ci && npm test && npx tsc --noEmit    # 270 tests
+cd server && PUPPETEER_SKIP_DOWNLOAD=true npm ci && npm test && npx tsc --noEmit    # 288 tests
 cd web && npm ci && npm test && npm run build                                        # strict-CSP build (18 tests)
 cd server && npx tsx ../scripts/dev/service-check.mts   # real service vs fake TikTok (headless Chromium)
 ```
@@ -66,6 +67,8 @@ CI publishes `ghcr.io/revocx35/tiktok_logger-{app,chromium,caddy}` on `main`. Th
   rebuild the ticket-guard or `x-secsdk-csrf` headers instead.
 - `page.goto` a video's own page (`/@user/video/<id>`): TikTok answers it with 403 "Access denied" for this browser
   (2026-10); open the video from the author's profile grid.
+- Retry a failed auto-message send in the same run, or seal auto-message texts to the owner's public key (the worker
+  must read them with nobody logged in — they use `automsg.key`), or log/audit their text.
 - Attach to the tab while logged out (`loginwatch.ts`), weaken CSP/cookies/CSRF/the Chromium sandbox, edit old migrations.
 
 ## Gotchas
@@ -73,6 +76,12 @@ CI publishes `ghcr.io/revocx35/tiktok_logger-{app,chromium,caddy}` on `main`. Th
 - **Session schedule (v1.16):** `TtScheduler` calls `tt.start()` once per process (it is NOT idempotent: every call reconnects and reloads the tab; a per-tick call looped the sessions on 2026-11-02). `TtService.paused` makes `start()/connect()` no-ops and `restart()/importSession()` 409. Anything new that wakes
   the TikTok session (connects, `chromium.ensure()`) must respect it, or "off" leaks. Don't add a `TtState` value for it (old Android
   clients crash on unknown enums) — it is `idle` + a detail. The phase is persisted in the tenant DB; tests inject `clock`/`rand`.
+
+- **Auto messages (v1.17):** the runner only sends while `TtService` is `ready|syncing`; a paused *scheduled* session is
+  woken with `TtScheduler.hold()` and handed back with `release()` — mode `off` is never woken. Anything that adds a
+  new sender must go through `sendsPerHour` (240/h cap across jobs). Time-of-day maths is `Intl`-based (`zonedToUtc`);
+  tests pin DST and zone-boundary days. `storiesCss.test.ts` now also covers `auto-*` classes and skips `web/src/api/`
+  (URLs like `/api/auto-messages` looked like classes).
 
 - **The look is TikTok's** (v1.14, ARCHITECTURE §5): change colours through the tokens at the top of `web/src/styles.css`
   (own bubbles = `--out` only), add icons to `components/Icon.tsx` as outline + solid `…Fill` twin when they go in the
